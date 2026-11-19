@@ -41,6 +41,14 @@ export type Person = {
   name: string;
   image: string | null;
   isCandidate: boolean;
+  /** Points this term so far, for priority. */
+  termPoints: number;
+  /** Another event the same day they're already going to. */
+  conflict: string | null;
+  /** Priority among active sign-ups (1 = first pick); null for dropped or removed. */
+  rank: number | null;
+  /** Fills an open spot by priority, among those still waiting on a decision. */
+  suggested: boolean;
   status: "APPLIED" | "SELECTED" | "WAITLISTED" | "DROPPED" | "REMOVED";
   waitlistPos: number | null;
   note: string | null;

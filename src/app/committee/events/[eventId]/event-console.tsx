@@ -7,12 +7,12 @@ import { BackLink, Button, DateTile, LinkButton, Notice, Segmented, buttonClass,
 import { api, errorMessage } from "@/lib/api-client";
 import { formatEventRange } from "@/lib/time";
 import { PhasePill } from "../../phase";
+import { EmailTab } from "./email-tab";
 import { FinalizeTab } from "./finalize-tab";
 import { PeopleTab } from "./people-tab";
-import { SelectionTab } from "./selection-tab";
 import type { ConsoleEvent, Person } from "./types";
 
-type Tab = "people" | "selection" | "finalize";
+type Tab = "people" | "finalize" | "email";
 
 export function EventConsole({ event, initialPeople, initialTab }: { event: ConsoleEvent; initialPeople: Person[]; initialTab: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -29,8 +29,8 @@ export function EventConsole({ event, initialPeople, initialTab }: { event: Cons
 
   const tabs: { key: Tab; label: string; disabled?: boolean }[] = [
     { key: "people", label: "People" },
-    { key: "selection", label: event.selectionPublishedAt ? "Selection" : "Pick who goes" },
     { key: "finalize", label: event.finalizedAt ? "Points" : "Award points", disabled: !ended },
+    { key: "email", label: "Email" },
   ];
 
   return (
@@ -47,7 +47,7 @@ export function EventConsole({ event, initialPeople, initialTab }: { event: Cons
             </div>
             <p className="text-body text-secondary">
               {formatEventRange(new Date(event.startsAt), new Date(event.endsAt))}
-              {event.partnerOrg && ` · ${event.partnerOrg}`}
+              {event.partnerOrg && !event.title.includes(event.partnerOrg) && ` · ${event.partnerOrg}`}
             </p>
           </div>
         </div>
@@ -85,9 +85,9 @@ export function EventConsole({ event, initialPeople, initialTab }: { event: Cons
         options={tabs.map((t) => ({ value: t.key, label: t.label, disabled: t.disabled }))}
       />
 
-      {tab === "people" && <PeopleTab event={event} initialPeople={initialPeople} onNotice={setNotice} />}
-      {tab === "selection" && <SelectionTab event={event} onNotice={(m) => { setNotice(m); switchTab("people"); }} />}
+      {tab === "people" && <PeopleTab event={event} initialPeople={initialPeople} onNotice={(m) => { setNotice(m); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
       {tab === "finalize" && <FinalizeTab event={event} onNotice={setNotice} />}
+      {tab === "email" && <EmailTab event={event} onNotice={(m) => { setNotice(m); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
     </div>
   );
 }
@@ -115,7 +115,7 @@ function MoreMenu({ event, onError, onNotice }: { event: ConsoleEvent; onError: 
         <div role="menu" className="absolute right-0 z-40 mt-2 w-72 rounded-2xl bg-surface p-1.5 pop-in shadow-pop">
           {!duplicating ? (
             <>
-              <a role="menuitem" href={`/api/v1/committee/events/${event.id}/export`} className="block rounded-lg px-3 py-2 text-body hover:bg-ground">Download CSV</a>
+              <a role="menuitem" href={`/api/v1/committee/events/${event.id}/export`} className="block rounded-lg px-3 py-2 text-body hover:bg-hover hover:hover-ring active:bg-press">Download CSV</a>
               <MenuItem onClick={() => setDuplicating(true)}>Duplicate for another date…</MenuItem>
               <MenuItem
                 onClick={() =>
@@ -181,7 +181,7 @@ function MoreMenu({ event, onError, onNotice }: { event: ConsoleEvent; onError: 
 
 function MenuItem({ children, onClick, danger }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
   return (
-    <button role="menuitem" type="button" onClick={onClick} className={cx("w-full rounded-lg px-3 py-2 text-left text-body hover:bg-ground", danger && "text-crimson")}>
+    <button role="menuitem" type="button" onClick={onClick} className={cx("w-full rounded-lg px-3 py-2 text-left text-body hover:bg-hover hover:hover-ring active:bg-press", danger && "text-crimson")}>
       {children}
     </button>
   );

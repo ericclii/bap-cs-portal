@@ -63,20 +63,29 @@ export async function signUp(user: CurrentUser, eventId: string, note: string | 
     throw badRequest("dropped", "You dropped out of this event. Contact the committee to rejoin.");
   }
 
-  // After selection is published, new sign-ups join the end of the waitlist.
-  let status: "APPLIED" | "WAITLISTED" = "APPLIED";
+  // Once confirmations are out, a new sign-up takes an open spot straight
+  // away, unless people are already waiting for it on the waitlist.
+  let status: "APPLIED" | "SELECTED" | "WAITLISTED" = "APPLIED";
   let waitlistPos: number | null = null;
   if (afterSelection) {
-    status = "WAITLISTED";
-    const last = await db.signup.aggregate({ where: { eventId, status: "WAITLISTED" }, _max: { waitlistPos: true } });
-    waitlistPos = (last._max.waitlistPos ?? 0) + 1;
+    const [selected, waiting, conflicts] = await Promise.all([
+      db.signup.count({ where: { eventId, status: "SELECTED" } }),
+      db.signup.aggregate({ where: { eventId, status: "WAITLISTED" }, _max: { waitlistPos: true }, _count: true }),
+      sameDayConflicts(event, [user.id]),
+    ]);
+    if (selected < event.capacity && waiting._count === 0 && !conflicts.has(user.id)) status = "SELECTED";
+    else {
+      status = "WAITLISTED";
+      waitlistPos = (waiting._max.waitlistPos ?? 0) + 1;
+    }
   }
 
-  const data = { netId: user.netId, status, waitlistPos, note: note || null, droppedAt: null, dropReason: null, lateDrop: false };
+  const data = { netId: user.netId, status, waitlistPos, wasSelected: status === "SELECTED", note: note || null, droppedAt: null, dropReason: null, lateDrop: false };
   const signup = existing
     ? await db.signup.update({ where: { id: existing.id }, data: { ...data, createdAt: new Date() } })
     : await db.signup.create({ data: { ...data, eventId, userId: user.id } });
 
+  if (status === "SELECTED") queueEmails([selectedEmail(user.email, event)]);
   if (status === "WAITLISTED") queueEmails([waitlistedEmail(user.email, event, waitlistPos!)]);
   return signup;
 }
@@ -182,93 +191,44 @@ async function renumberWaitlist(eventId: string) {
 // Committee: selection
 // ---------------------------------------------------------------------------
 
-export type RankedSignup = {
-  id: string;
-  netId: string;
-  name: string;
-  image: string | null;
-  isCandidate: boolean;
-  points: number;
-  signedUpAt: Date;
-  note: string | null;
-  status: string;
-  waitlistPos: number | null;
-  conflict: string | null;
-  suggested: "SELECTED" | "WAITLISTED";
-};
+const ACTIVE = ["APPLIED", "SELECTED", "WAITLISTED"] as const;
+const isActive = (status: string) => (ACTIVE as readonly string[]).includes(status);
 
 /**
- * Ranks everyone who signed up: candidates before non-candidates, then
- * fewest points this term, then earliest sign-up. People already confirmed
- * for another event the same day go to the end of the waitlist.
+ * Publishes the committee's picks: `selected` are going, `waitlist` (in
+ * order) wait for a spot. Every active sign-up must be in one of the two;
+ * dropped or removed people can be brought back by listing them as going.
+ * Emails everyone the first time, then only people whose status changed.
  */
-export async function rankSignups(eventId: string): Promise<{ event: Event; ranked: RankedSignup[] }> {
-  const event = await loadEvent(eventId);
-  const signups = await db.signup.findMany({
-    where: { eventId, status: { in: ["APPLIED", "SELECTED", "WAITLISTED"] } },
-    include: { user: { select: { name: true, image: true } } },
-  });
-  const netIds = signups.map((s) => s.netId);
-  const [candidates, totals, conflicts] = await Promise.all([
-    db.candidate.findMany({ where: { termId: event.termId, netId: { in: netIds } }, select: { netId: true } }),
-    totalsFor(event.termId, netIds),
-    sameDayConflicts(event, signups.map((s) => s.userId)),
-  ]);
-  const candidateSet = new Set(candidates.map((c) => c.netId));
-
-  const rows = signups.map((s) => ({
-    id: s.id,
-    netId: s.netId,
-    name: s.user.name,
-    image: s.user.image,
-    isCandidate: candidateSet.has(s.netId),
-    points: totals.get(s.netId) ?? 0,
-    signedUpAt: s.createdAt,
-    note: s.note,
-    status: s.status,
-    waitlistPos: s.waitlistPos,
-    conflict: conflicts.get(s.userId) ?? null,
-  }));
-  rows.sort(
-    (a, b) =>
-      Number(!!a.conflict) - Number(!!b.conflict) ||
-      Number(b.isCandidate) - Number(a.isCandidate) ||
-      a.points - b.points ||
-      a.signedUpAt.getTime() - b.signedUpAt.getTime(),
-  );
-  let slots = event.capacity;
-  const ranked = rows.map((r) => {
-    const take = !r.conflict && slots > 0;
-    if (take) slots--;
-    return { ...r, suggested: take ? ("SELECTED" as const) : ("WAITLISTED" as const) };
-  });
-  return { event, ranked };
-}
-
-/** Publishes the committee's selection and emails everyone their result. */
 export async function publishSelection(eventId: string, selected: string[], waitlist: string[]) {
   const event = await loadEvent(eventId);
   if (event.canceledAt) throw badRequest("canceled", "This event is canceled");
   if (selected.length > event.capacity) {
-    throw badRequest("over_capacity", `Only ${event.capacity} spots. Raise the capacity or waitlist someone.`);
+    throw badRequest("over_capacity", `Only ${event.capacity} spots. Raise the capacity or uncheck someone.`);
   }
-  const active = await db.signup.findMany({ where: { eventId, status: { in: ["APPLIED", "SELECTED", "WAITLISTED"] } } });
-  const byId = new Map(active.map((s) => [s.id, s]));
+  const signups = await db.signup.findMany({ where: { eventId }, include: { attendance: { select: { id: true } } } });
+  const byId = new Map(signups.map((s) => [s.id, s]));
   const all = [...selected, ...waitlist];
-  if (new Set(all).size !== all.length) throw badRequest("duplicate", "Someone is listed twice");
-  if (all.length !== active.length || all.some((id) => !byId.has(id))) {
-    throw badRequest("stale_selection", "Sign-ups changed while you were editing. Reload and try again.");
-  }
+  const listed = new Set(all);
+  if (listed.size !== all.length) throw badRequest("duplicate", "Someone is listed twice");
+  const stale =
+    all.some((id) => !byId.has(id)) ||
+    waitlist.some((id) => !isActive(byId.get(id)!.status)) ||
+    signups.some((s) => isActive(s.status) && !listed.has(s.id));
+  if (stale) throw badRequest("stale_selection", "Sign-ups changed while you were editing. Check the list and save again.");
+  const checkedIn = waitlist.map((id) => byId.get(id)!).find((s) => s.attendance);
+  if (checkedIn) throw badRequest("checked_in", `${checkedIn.netId} has checked in. Undo their check-in first.`);
 
   const firstPublish = !event.selectionPublishedAt;
-  const emails: OutgoingEmail[] = [];
   await db.$transaction([
-    ...selected.map((id) => db.signup.update({ where: { id }, data: { status: "SELECTED", wasSelected: true, waitlistPos: null } })),
+    ...selected.map((id) =>
+      db.signup.update({ where: { id }, data: { status: "SELECTED", wasSelected: true, waitlistPos: null, droppedAt: null, dropReason: null, lateDrop: false } }),
+    ),
     ...waitlist.map((id, i) => db.signup.update({ where: { id }, data: { status: "WAITLISTED", waitlistPos: i + 1 } })),
     db.event.update({ where: { id: eventId }, data: { selectionPublishedAt: event.selectionPublishedAt ?? new Date() } }),
   ]);
 
-  // Email only people whose status changed (everyone, the first time).
+  const emails: OutgoingEmail[] = [];
   for (const id of selected) {
     const before = byId.get(id)!;
     if (firstPublish || before.status !== "SELECTED") emails.push(selectedEmail(canonicalEmail(before.netId), event));
@@ -322,7 +282,13 @@ export async function committeeSetStatus(eventId: string, signupId: string, stat
   await renumberWaitlist(eventId);
 }
 
-/** Everyone attached to an event, for the committee console. */
+/**
+ * Everyone attached to an event, for the committee console, with each
+ * active person's priority: fewest points this term first, then earliest
+ * sign-up. Rostered candidates come before anyone else, and people already
+ * going to another event that day come last. `suggested` marks who fills
+ * the open spots by that order, among those still waiting on a decision.
+ */
 export async function eventPeople(eventId: string) {
   const event = await loadEvent(eventId);
   const signups = await db.signup.findMany({
@@ -332,19 +298,24 @@ export async function eventPeople(eventId: string) {
       attendance: true,
       reviews: { orderBy: { requestedAt: "desc" } },
     },
-    orderBy: [{ status: "asc" }, { waitlistPos: "asc" }, { createdAt: "asc" }],
+    orderBy: { createdAt: "asc" },
   });
-  const candidates = await db.candidate.findMany({
-    where: { termId: event.termId, netId: { in: signups.map((s) => s.netId) } },
-    select: { netId: true },
-  });
+  const netIds = signups.map((s) => s.netId);
+  const [candidates, totals, conflicts] = await Promise.all([
+    db.candidate.findMany({ where: { termId: event.termId, netId: { in: netIds } }, select: { netId: true } }),
+    totalsFor(event.termId, netIds),
+    sameDayConflicts(event, signups.filter((s) => isActive(s.status)).map((s) => s.userId)),
+  ]);
   const candidateSet = new Set(candidates.map((c) => c.netId));
-  return signups.map((s) => ({
+
+  const people = signups.map((s) => ({
     id: s.id,
     netId: s.netId,
     name: s.user.name,
     image: s.user.image,
     isCandidate: candidateSet.has(s.netId),
+    termPoints: totals.get(s.netId) ?? 0,
+    conflict: conflicts.get(s.userId) ?? null,
     status: s.status,
     waitlistPos: s.waitlistPos,
     note: s.note,
@@ -358,5 +329,26 @@ export async function eventPeople(eventId: string) {
     outcomeNote: s.outcomeNote,
     attendance: s.attendance,
     reviews: s.reviews,
+    rank: null as number | null,
+    suggested: false,
   }));
+
+  const ranked = people
+    .filter((p) => isActive(p.status))
+    .sort(
+      (a, b) =>
+        Number(!!a.conflict) - Number(!!b.conflict) ||
+        Number(b.isCandidate) - Number(a.isCandidate) ||
+        a.termPoints - b.termPoints ||
+        a.signedUpAt.getTime() - b.signedUpAt.getTime(),
+    );
+  let open = event.capacity - people.filter((p) => p.status === "SELECTED").length;
+  ranked.forEach((p, i) => {
+    p.rank = i + 1;
+    if (p.status === "APPLIED" && !p.conflict && open > 0) {
+      p.suggested = true;
+      open--;
+    }
+  });
+  return people;
 }

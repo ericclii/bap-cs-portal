@@ -70,9 +70,11 @@ export function MilestoneGrid({ points, checkpoints, reachedOn }: { points: numb
               )}
             </div>
             <p className={cx("mt-1.5 text-caption leading-tight font-semibold text-balance", status === "passed" ? "text-text" : "text-secondary")}>{c.name}</p>
-            <p className={cx("mt-0.5 text-caption leading-tight", status === "missed" ? "text-amber" : "text-secondary")}>
-              {status === "missed" ? "Missed" : c.dueAt ? `By ${formatDue(c)}` : formatDue(c)}
-            </p>
+            {(status === "missed" || formatDue(c) !== c.name) && (
+              <p className={cx("mt-0.5 text-caption leading-tight", status === "missed" ? "text-amber" : "text-secondary")}>
+                {status === "missed" ? "Missed" : c.dueAt ? `By ${formatDue(c)}` : formatDue(c)}
+              </p>
+            )}
             <span className="sr-only">{status === "passed" ? ", reached" : `, ${c.points - points} points to go`}</span>
           </li>
         );

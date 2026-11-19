@@ -55,7 +55,6 @@ export function FinalizeTab({ event, onNotice }: { event: ConsoleEvent; onNotice
 
   const defaultPoints = (o: Outcome) => (o === "ATTENDED" ? event.points : o === "NO_SHOW" ? penalty : 0);
   const update = (id: string, patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [id]: { ...d[id], ...patch } }));
-  const flagged = rows.filter((r) => r.flags.length > 0).length;
   const total = Object.values(drafts).reduce((s, d) => s + d.points, 0);
 
   async function save() {
@@ -75,7 +74,6 @@ export function FinalizeTab({ event, onNotice }: { event: ConsoleEvent; onNotice
 
   return (
     <div className="space-y-6">
-      {flagged > 0 && <p className="text-footnote font-medium text-amber">{flagged} need a look</p>}
       {error && <Notice tone="crimson">{error}</Notice>}
 
       <Group>

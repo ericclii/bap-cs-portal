@@ -1,5 +1,7 @@
 import "server-only";
-import { formatDateTime, formatEventRange, formatTime } from "@/lib/time";
+import { formatInTimeZone } from "date-fns-tz";
+import type { Vars } from "@/lib/email-format";
+import { formatEventRange, formatTime, TIMEZONE } from "@/lib/time";
 import { appUrl, type OutgoingEmail } from "./email";
 
 type EventInfo = {
@@ -10,6 +12,7 @@ type EventInfo = {
   locationName: string | null;
   address: string | null;
   instructions: string | null;
+  description?: string | null;
   startsAt: Date;
   endsAt: Date;
   points: number;
@@ -43,31 +46,53 @@ function checkinHowTo(e: EventInfo): string {
   return `${how}\nEvent page: ${appUrl(`/events/${e.slug}`)}`;
 }
 
-export function selectedEmail(to: string, e: EventInfo): OutgoingEmail {
+/** "Partner | Title", unless the title already names the partner. */
+export function eventName(e: { title: string; partnerOrg: string | null }): string {
+  const partner = e.partnerOrg?.trim();
+  return partner && !e.title.toLowerCase().includes(partner.toLowerCase()) ? `${partner} | ${e.title}` : e.title;
+}
+
+const fmtPoints = (n: number) => String(Math.round(n * 100) / 100);
+
+/** Placeholder values for an event (see PLACEHOLDERS in lib/email-format). */
+export function eventVars(e: EventInfo): Vars {
+  const where = [e.locationName, e.address].filter(Boolean).join(", ");
+  const query = e.address || e.locationName || "";
+  const at = (f: string) => formatInTimeZone(e.startsAt, TIMEZONE, f);
+  const penalty = e.term?.noShowPenalty ?? -1;
   return {
-    to,
-    eventId: e.id,
-    kind: "selected",
-    subject: `You're confirmed: ${e.title}`,
-    text: `You're confirmed for this community service event:\n\n${eventBlock(e)}\n\n${checkinHowTo(e)}${
-      e.instructions ? `\n\nWhat to know:\n${e.instructions}` : ""
-    }\n\nCan't make it anymore? Drop out from the event page as early as possible so someone on the waitlist can take your spot. ${lateDropRule(e)}${SIGNOFF}`,
+    event_name: eventName(e),
+    event_heading: { text: `${eventName(e)} (${fmtPoints(e.points)} CS)`, heading: true },
+    points: fmtPoints(e.points),
+    description: e.description?.trim() ?? "",
+    date: at("EEEE, MMMM d"),
+    short_date: at("MMM. d").replace("May.", "May"),
+    day: at("EEEE"),
+    time: `${formatTime(e.startsAt)} - ${formatTime(e.endsAt)}`,
+    location: query ? { text: where, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` } : "",
+    instructions: e.instructions?.trim() ?? "",
+    checkin:
+      e.checkinMode === "QR"
+        ? "When you arrive, scan the QR code shown by the BAP committee member on site, then tap Check in."
+        : "When you arrive, open the event page and tap Check in (your phone will ask for your location once).",
+    event_link: appUrl(`/events/${e.slug}`),
+    penalty: String(penalty),
+    late_drop_rule: lateDropRule(e),
+    waitlist_position: "",
+    first_name: "",
   };
+}
+
+export function selectedEmail(to: string, e: EventInfo): OutgoingEmail {
+  return { to, eventId: e.id, kind: "selected", template: "confirmed", vars: eventVars(e) };
 }
 
 export function waitlistedEmail(to: string, e: EventInfo, position: number): OutgoingEmail {
-  return {
-    to,
-    eventId: e.id,
-    kind: "waitlisted",
-    subject: `Waitlisted (#${position}): ${e.title}`,
-    text: `This event filled up, so you're #${position} on the waitlist:\n\n${eventBlock(e)}\n\nIf a spot opens, we'll email you right away. Event page: ${appUrl(`/events/${e.slug}`)}${SIGNOFF}`,
-  };
+  return { to, eventId: e.id, kind: "waitlisted", template: "waitlist", vars: { ...eventVars(e), waitlist_position: String(position) } };
 }
 
 export function promotedEmail(to: string, e: EventInfo): OutgoingEmail {
-  const base = selectedEmail(to, e);
-  return { ...base, kind: "promoted", subject: `A spot opened up. You're confirmed: ${e.title}` };
+  return { ...selectedEmail(to, e), kind: "promoted" };
 }
 
 export function spotOpenEmail(to: string, e: EventInfo): OutgoingEmail {
@@ -81,15 +106,7 @@ export function spotOpenEmail(to: string, e: EventInfo): OutgoingEmail {
 }
 
 export function reminderEmail(to: string, e: EventInfo): OutgoingEmail {
-  return {
-    to,
-    eventId: e.id,
-    kind: "reminder",
-    subject: `Reminder: ${e.title}, ${formatDateTime(e.startsAt)}`,
-    text: `See you soon!\n\n${eventBlock(e)}\n\n${checkinHowTo(e)}\n\nPlan to stay until the end. You can check out normally after ${Math.round(e.minMinutes / 6) / 10} hours on site.${
-      e.instructions ? `\n\nWhat to know:\n${e.instructions}` : ""
-    }${SIGNOFF}`,
-  };
+  return { to, eventId: e.id, kind: "reminder", template: "reminder", vars: eventVars(e) };
 }
 
 export function pointsRecordedEmail(

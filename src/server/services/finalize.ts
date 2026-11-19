@@ -66,6 +66,9 @@ export async function finalizePreview(eventId: string) {
         if (early?.status === "DENIED") {
           flags.push(`Early check-out denied (${short} min short)`);
           suggested = { outcome: "ATTENDED", points: 0 };
+        } else if (early?.status === "APPROVED" && early.awardPoints != null) {
+          flags.push(`Early check-out approved for ${early.awardPoints} of ${event.points} points (${short} min short)`);
+          suggested = { outcome: "ATTENDED", points: early.awardPoints };
         } else if (early?.status === "APPROVED") {
           flags.push(`Early check-out approved (${short} min short)`);
         } else {

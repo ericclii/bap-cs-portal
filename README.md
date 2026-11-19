@@ -13,7 +13,7 @@ The community service portal for NYU's Beta Alpha Psi chapter. It replaces the G
    - **Link:** students check in from the event page. Use this when no one from BAP is on site.
    - **Rotating QR:** a committee member on site opens *Show QR code*. The code changes every 20 seconds, so a screenshot sent to a friend stops working within about a minute.
 2. **Sign up.** Anyone with an NYU account can sign up while the window is open.
-3. **Pick who goes.** The app ranks sign-ups: rostered candidates first, then fewest points this term, then earliest sign-up. Anyone already confirmed for another event that day goes to the end. The committee adjusts and clicks *Confirm & email*. Confirmed people get details and check-in instructions; the waitlist gets their position.
+3. **Pick who goes.** Sign-ups stay open until the event starts by default. The event's People tab lists everyone by priority (rostered candidates first, then fewest points this term, then earliest sign-up; anyone already going to another event that day goes last) with the top picks checked. The committee checks or unchecks anyone and presses *Confirm & email*: checked people are going, the rest join the waitlist in list order. Later changes are made with the same checkboxes and one *Save & email*. After confirmations go out, a new sign-up takes an open spot straight away if no one is waiting for it; otherwise it joins the waitlist.
 4. **Dropouts.** A student drops from the event page with a reason.
    - Before the term's late-drop cutoff (24 hours by default): the next person on the waitlist is confirmed and emailed automatically.
    - After the cutoff: it's flagged as a late drop, the committee is alerted, and the top 3 waitlisted people get a "first to claim" email.
@@ -27,6 +27,10 @@ The community service portal for NYU's Beta Alpha Psi chapter. It replaces the G
 **Points rules are per term** (Committee → Settings → *Edit rules*): points required, default points per event, the no-show penalty (−1 now), and the late-drop cutoff (24 hours now). A new term copies the current term's rules, and changing them never rewrites points already confirmed.
 
 **Canceling** an event emails everyone signed up; restoring it emails the people still confirmed.
+
+**Emails** (Committee → Manage → Email): the confirmed, waitlist, reminder and action-required emails and the signature are templates any committee member can edit, with `{{placeholders}}` for event details. To email an event's volunteers by hand (e.g. "[ACTION REQUIRED] register on the partner's site"), open the event's **Email** tab, start from a template, fill in the `[[highlighted]]` parts and send.
+
+**Leaving early:** a "Left early" review can be approved for full points, for partial points (the committee types the amount), or denied. Partial points carry over as the suggestion when awarding points.
 
 **Points:** the app is the source of truth. Points include confirmed event results plus manual adjustments (e.g. card writing at a meeting). The committee can import the existing tracker once, download a CSV, or keep a Google Sheet in sync with a private `=IMPORTDATA(...)` link (Points → *Google Sheets link*).
 
@@ -62,8 +66,8 @@ First run: sign in as a chair NetID, then go to **Committee → Settings** and c
 | `BETTER_AUTH_URL` | Public URL of the site (used in emails and QR codes) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth "Web application" client. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google` |
 | `CHAIR_NETIDS` | Comma-separated NetIDs that are always chairs |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Committee Gmail account + [app password](https://support.google.com/accounts/answer/185833) for sending email (free, ~500/day) |
-| `EMAIL_FROM_NAME` | Sender name, default "BAP Community Service" |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Committee Gmail account (`bap.mu.cs@gmail.com`) + [app password](https://support.google.com/accounts/answer/185833) for sending email (free, ~500/day) |
+| `EMAIL_FROM_NAME` | Sender name, default "Beta Alpha Psi Community Service" |
 | `CRON_SECRET` | Protects `/api/cron` (Vercel Cron sends it automatically) |
 | `FEED_TOKEN_VERSION` | Change to revoke the Google Sheets feed link |
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { utcToNyLocal } from "@/lib/time";
 import { orNotFound } from "@/server/page-guard";
-import { eventPhase, getEventForCommittee } from "@/server/services/events";
+import { committeePhase, getEventForCommittee } from "@/server/services/events";
 import { eventPeople } from "@/server/services/signups";
 import { EventConsole } from "./event-console";
 
@@ -18,14 +18,14 @@ export default async function CommitteeEventPage({
   const { tab } = await searchParams;
   const event = await orNotFound(getEventForCommittee(eventId));
   const people = await eventPeople(eventId);
-  const phase = eventPhase(event);
-  const defaultTab = phase === "needs_selection" ? "selection" : phase === "needs_finalize" ? "finalize" : "people";
+  const phase = committeePhase(event, people.filter((p) => p.status === "APPLIED").length);
+  const defaultTab = phase === "needs_finalize" ? "finalize" : "people";
 
   return (
     <EventConsole
       event={JSON.parse(JSON.stringify({ ...event, phase, startsAtLocal: utcToNyLocal(event.startsAt) }))}
       initialPeople={JSON.parse(JSON.stringify(people))}
-      initialTab={(["people", "selection", "finalize"].includes(tab ?? "") ? tab : defaultTab) as "people" | "selection" | "finalize"}
+      initialTab={(["people", "finalize", "email"].includes(tab ?? "") ? tab : defaultTab) as "people" | "finalize" | "email"}
     />
   );
 }

@@ -55,7 +55,8 @@ export function defaultEventValues(points = 3): EventFormValues {
     points,
     minMinutes: 180,
     signupOpensAtLocal: nyLocal(new Date()).slice(0, 14) + "00",
-    signupClosesAtLocal: addDays(startsAtLocal, -3, "12:00"),
+    // Open until the start, so anyone who turns up without signing up can still do it on the spot.
+    signupClosesAtLocal: startsAtLocal,
     checkinMode: "LINK",
     checkinOpensMinBefore: 30,
     checkinClosesMinAfter: 60,
@@ -88,6 +89,8 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
       // Moving the start carries the end with it, so the event keeps its length.
       if (key === "startsAtLocal") {
         next.endsAtLocal = shiftLocal(prev.endsAtLocal, minutesBetween(prev.startsAtLocal, value as string));
+        // Sign-ups that close at the start keep doing so.
+        if (prev.signupClosesAtLocal === prev.startsAtLocal) next.signupClosesAtLocal = value as string;
       }
       // Until someone sets it, the minimum time tracks the event's length.
       if (!minTouched && (key === "startsAtLocal" || key === "endsAtLocal")) {
@@ -194,6 +197,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
       <Panel className="space-y-5">
         <div>
           <h2 className="text-headline font-semibold">Sign-ups</h2>
+          <p className="mt-1 text-footnote text-secondary text-pretty">Leave the close at the start time so people can still sign up on the day. Once you confirm who&apos;s going, later sign-ups take any open spot or join the waitlist.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Sign-ups open" htmlFor="signupOpens">

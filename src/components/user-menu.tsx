@@ -34,7 +34,7 @@ export function UserMenu({ user }: Props) {
     router.refresh();
   }
 
-  const item = "flex w-full items-center rounded-lg px-3 py-2 text-left text-body hover:bg-ground";
+  const item = "flex w-full items-center rounded-lg px-3 py-2 text-left text-body hover:bg-hover hover:hover-ring active:bg-press";
 
   return (
     <div ref={ref} className="relative ml-1">

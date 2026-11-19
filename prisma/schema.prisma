@@ -285,6 +285,8 @@ model ReviewItem {
   resolvedAt  DateTime?
   resolvedBy  String? // NetID
   resolution  String?
+  /// Approved early check-outs only: the points to award instead of the event's full value.
+  awardPoints Float?
 
   @@index([status])
 }
@@ -323,4 +325,14 @@ model EmailMessage {
   sentAt    DateTime?
 
   @@index([eventId])
+}
+
+/// A committee-edited email template. Keys without a row use the default in
+/// src/lib/email-format.ts; deleting the row resets it.
+model EmailTemplate {
+  key       String   @id // confirmed | waitlist | reminder | action_required | signature
+  subject   String   @default("")
+  body      String
+  updatedBy String? // NetID
+  updatedAt DateTime @updatedAt
 }

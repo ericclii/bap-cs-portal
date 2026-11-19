@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
 import { cx } from "./ui";
 
-export function NavLink({ href, exact, children, badge }: { href: string; exact?: boolean; children: ReactNode; badge?: number }) {
+/** `also` lists other sections that count as this tab, e.g. event pages under My service. */
+export function NavLink({ href, also = [], children, badge }: { href: string; also?: string[]; children: ReactNode; badge?: number }) {
   const pathname = usePathname();
-  const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const active = [href, ...also].some((section) => pathname === section || pathname.startsWith(`${section}/`));
   const ref = useRef<HTMLAnchorElement>(null);
   // On first load, bring the current section into view if it is off-screen.
   // Later taps never scroll the strip, so it stays exactly where it was left.

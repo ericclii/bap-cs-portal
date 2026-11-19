@@ -48,7 +48,7 @@ export default async function StudentEventPage({
               <DetailRow icon={<Award className="h-[18px] w-[18px]" aria-hidden />} title={`${event.points} CS points`}>
                 Stay at least {formatDuration(event.minMinutes)} to check out normally.
               </DetailRow>
-              <a href={mapsUrl} target="_blank" rel="noreferrer" className="block transition-colors duration-200 hover:bg-ground">
+              <a href={mapsUrl} target="_blank" rel="noreferrer" className="hover-tile block">
                 <DetailRow icon={<Map className="h-[18px] w-[18px]" aria-hidden />} title={event.address ?? "Directions"} link>
                   Open in Google Maps
                 </DetailRow>

@@ -13,7 +13,7 @@ const byTotal = (people: Person[]) =>
 /** One compact line per person: name · NetID, then points. */
 export function PersonLine({ netId, name, detail, total, note }: { netId: string; name: string | null; detail?: string | null; total: number; note?: string | null }) {
   return (
-    <Link href={`/committee/points/${netId}`} className="flex items-center gap-3 px-4 py-1.5 transition-colors duration-150 hover:bg-ground active:bg-fill">
+    <Link href={`/committee/points/${netId}`} className="flex items-center gap-3 px-4 py-1.5 hover-tile">
       <span className="min-w-0 flex-1 truncate text-body">
         <span className="font-medium">{name ?? netId}</span>
         {name && <span className="text-secondary"> · {netId}</span>}

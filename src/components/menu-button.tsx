@@ -23,7 +23,7 @@ export function MenuButton({ items, label = "More actions", align = "right" }: {
     };
   }, [open]);
 
-  const item = "block w-full rounded-lg px-3 py-2 text-left text-body hover:bg-ground";
+  const item = "block w-full rounded-lg px-3 py-2 text-left text-body hover:bg-hover hover:hover-ring active:bg-press";
   return (
     <div ref={ref} className="relative">
       <Button variant="secondary" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

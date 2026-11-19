@@ -118,7 +118,7 @@ export function Row({
   const base = "flex min-h-14 items-center gap-3 px-4 py-3";
   if (href) {
     return (
-      <Link href={href} className={cx(base, "transition-colors duration-200 hover:bg-ground active:bg-fill", className)}>
+      <Link href={href} className={cx(base, "hover-tile", className)}>
         {body}
       </Link>
     );

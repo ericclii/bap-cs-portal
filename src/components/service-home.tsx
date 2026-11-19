@@ -55,7 +55,6 @@ export async function ServiceHome() {
   const rest = mine.filter((i) => i !== next);
   const open = active.filter((i) => !i.mine && i.event.startsAt > now && signupWindowState(i.event, now) === "open");
   const soon = active.filter((i) => !i.mine && signupWindowState(i.event, now) === "before");
-  const pending = history.signups.filter((s) => s.status === "SELECTED" && !s.outcome && s.attendance);
   // Points have no cap; the seal appears once every checkpoint is reached.
   const met = checkpoints.length > 0 && checkpoints.every((c) => points >= c.points);
   const reachedOn = milestoneDates(history, checkpoints);
@@ -83,8 +82,7 @@ export async function ServiceHome() {
             <StandingNote>
               {[
                 candidate ? null : "Not on the candidate list",
-                met ? `Every checkpoint reached${minutesServed > 0 ? ` · ${formatDuration(minutesServed)} of service` : ""}` : null,
-                pending.length > 0 ? `${pending.length} ${pending.length === 1 ? "event" : "events"} awaiting points` : null,
+                met && minutesServed > 0 ? `${formatDuration(minutesServed)} of service` : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -136,7 +134,7 @@ export async function ServiceHome() {
                     href={`/events/${i.event.slug}`}
                     leading={<DateTile date={i.event.startsAt} size="sm" />}
                     title={i.event.title}
-                    subtitle={`${i.event.points} pts · closes ${relativeDay(i.event.signupClosesAt, now)}`}
+                    subtitle={`${i.event.points} pts${i.event.signupClosesAt < i.event.startsAt ? ` · closes ${relativeDay(i.event.signupClosesAt, now)}` : ""}`}
                     chevron
                   />
                 ))}

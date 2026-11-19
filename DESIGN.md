@@ -19,6 +19,8 @@ colors:
   separator: "#f0ede6"
   fill-strong: "#e5e1d6"
   fill: "#efece5"
+  hover: "#f5f3ee"
+  press: "#efece5"
   ground: "#f5f3ee"
   surface: "#ffffff"
 typography:
@@ -130,9 +132,9 @@ components:
     padding: "12px 16px"
     height: "56px"
   row-hover:
-    backgroundColor: "{colors.ground}"
+    backgroundColor: "{colors.hover}"
   row-pressed:
-    backgroundColor: "{colors.fill}"
+    backgroundColor: "{colors.press}"
   event-pass:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.entry}"
@@ -263,9 +265,11 @@ All three appear as a short status word, a bare line icon or a signed figure; ne
 - **Faint Khaki** (tertiary): chevrons and empty-state line icons only; never readable text.
 - **Crest Khaki** (rule): no longer a frame. Only the required stretch of the time-on-site bar and the scrollbar thumb.
 - **Faint Hairline** (separator): only between rows inside a list group and between rows of the points table.
-- **Warm Fill** (fill): fields and selects at rest, progress, time-on-site and segmented tracks, pills, unreached milestone boxes, the pending stamp, date boxes, avatar ground, row press.
+- **Warm Fill** (fill): fields and selects at rest, progress, time-on-site and segmented tracks, pills, unreached milestone boxes, the pending stamp, date boxes, avatar ground.
 - **Warm Fill Strong** (fill-strong): the switch's off track and the range track.
-- **Warm Grey Ground** (ground): the page behind everything; also the hover tint on linked rows and menu items.
+- **Hover** (hover, the ground's tone) and **Press** (press, the fill's tone): the hover and press tints on linked rows, table rows, list checkboxes, menu items and calendar days. The hover always carries the hover ring (below), because the bare ground tint on a white surface reads as a hole through to the page. Things already sitting on the fill (chips, option cards) deepen to fill-strong instead.
+- **Hover Ring** (rule at 55%): a 1px outline drawn inside the edge of a hovered element. Things with their own rounded shape (menu items, calendar days, icon buttons) take it directly (`hover-ring`). Rows inside a rounded list group take it on a 12px-radius tile inset 4px by 6px from the row (`hover-tile`), so it never runs into the group's corners or hairlines. Table rows take the fill tint instead. It is the one sanctioned exception to the Tone Not Line Rule: it exists only while the pointer is over the element.
+- **Warm Grey Ground** (ground): the page behind everything.
 - **Entry White** (surface): every entry, group, panel, pass, notice, empty state, menu, reached milestone box and focused field; the header at 85% with backdrop blur.
 
 ### Named Rules
@@ -349,7 +353,7 @@ A plain button that, when tapped, swaps in place for Cancel (secondary) and the 
 
 ### Entries / Containers
 - **Group:** white, 16px radius, rows divided by faint separator hairlines, no border, no shadow.
-- **Row:** 56px minimum; optional leading date box or avatar, 15px title (medium, which Lato renders regular), 13px secondary subtitle, trailing status or signed figure, faint-khaki chevron when it links. Linked rows tint to the ground on hover and to fill on press.
+- **Row:** 56px minimum; optional leading date box or avatar, 15px title (medium, which Lato renders regular), 13px secondary subtitle, trailing status or signed figure, faint-khaki chevron when it links. Linked rows show an inset rounded hover tile (hover tint and hover ring), which takes the fill tint when pressed.
 - **Panel:** a plain white block with 16/20px padding, for forms and composite content.
 - **Empty:** a white block, centred faint line icon, 15px bold title and secondary explanation.
 - **Points table:** separator hairline under the header and between rows; nothing frames it.
@@ -366,7 +370,7 @@ A plain button that, when tapped, swaps in place for Cancel (secondary) and the 
 - **Nav tabs and subnav:** 32px text tabs, 15px regular secondary, ink on hover with the underline drawing in. The current tab is ink, at the same weight as the rest so selecting it never shifts its neighbours, with its underline held in gold-bright at 2px (crimson on the committee banner). Tapping a tab never scrolls the strip; only on first load is an off-screen current tab brought into view. A count of items needing attention follows the label as bold crimson footnote text, not a filled badge. The subnav keeps the current tab in view.
 - **Segmented control:** fill track, white selected segment with the thumb shadow, 13px bold.
 - **Back link:** crimson 15px label with a line chevron and the underline.
-- **Menus:** white, 16px radius, pop shadow, items tint to the ground on hover; they open with `.pop-in`.
+- **Menus:** white, 16px radius, pop shadow, items take the hover tint and hover ring; they open with `.pop-in`.
 
 ### Date Box
 A printed-calendar box: fill ground, 12px radius, no ring, 10px uppercase month over the day number, at 40/48/64px. The next event's box (and today's) turns crimson blush with crimson type; never a solid crimson block. Past events grey the day.

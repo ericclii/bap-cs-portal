@@ -57,6 +57,7 @@ type View = {
     attendance: Attendance | null;
   } | null;
   selectedCount: number;
+  waitlistCount: number;
   latestReview: { kind: string; status: "OPEN" | "APPROVED" | "DENIED"; resolution: string | null } | null;
 };
 
@@ -172,15 +173,23 @@ export function EventActions({ view, hasVenuePass }: { view: View; hasVenuePass:
     if (window === "closed" && !e.selectionPublishedAt) {
       return <Status icon="clock" title="Sign-ups are closed" body="The committee is picking who goes. You'll get an email either way." />;
     }
-    const waitlistOnly = Boolean(e.selectionPublishedAt);
+    // Once confirmations are out, an open spot (with no one waiting for it) is yours on sign-up.
+    const confirmed = Boolean(e.selectionPublishedAt);
+    const instant = confirmed && view.selectedCount < e.capacity && view.waitlistCount === 0;
     return (
       <div className="space-y-4">
         {errorBox}
         <p className="text-body leading-snug text-secondary">
-          {waitlistOnly ? "Event full" : `Sign-ups close ${formatDateTime(timing.signupClosesAt)}`}
+          {!confirmed
+            ? `Sign-ups close ${formatDateTime(timing.signupClosesAt)}`
+            : instant
+              ? `${e.capacity - view.selectedCount} ${e.capacity - view.selectedCount === 1 ? "spot" : "spots"} left. You're confirmed as soon as you sign up.`
+              : view.selectedCount < e.capacity
+                ? "People on the waitlist get the open spots first."
+                : "Event full"}
         </p>
-        <Button size="lg" className="w-full" disabled={busy !== null} onClick={() => run("Signing you up…", () => api(`/events/${e.id}/signup`, { body: {} }))}>
-          {busy ?? (waitlistOnly ? "Join waitlist" : "Sign up")}
+        <Button size="lg" className="w-full" disabled={busy !== null} onClick={() => run("Signing you up…", () => api(`/events/${e.id}/signup`, { body: {} }), { celebrate: instant })}>
+          {busy ?? (confirmed && !instant ? "Join waitlist" : "Sign up")}
         </Button>
       </div>
     );
@@ -191,7 +200,7 @@ export function EventActions({ view, hasVenuePass }: { view: View; hasVenuePass:
     return (
       <div className="space-y-3">
         {errorBox}
-        <Status icon="check" tone="blue" title="You're signed up" body={`You'll get an email after sign-ups close ${formatDateTime(timing.signupClosesAt)}.`} />
+        <Status icon="check" tone="blue" title="You're signed up" body="The committee will email you once they confirm who's going." />
         <ConfirmButton confirmLabel="Withdraw" disabled={busy !== null} onConfirm={() => run("Withdrawing…", () => api(`/events/${e.id}/drop`, { body: {} }))}>
           Withdraw
         </ConfirmButton>

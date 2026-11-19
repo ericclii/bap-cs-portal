@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import { DEFAULT_TEMPLATES, renderEmail, TEMPLATE_KEYS, type Template, type TemplateKey, type Vars } from "@/lib/email-format";
 import { db } from "./db";
 
 /**
@@ -15,22 +16,43 @@ const transport = emailConfigured
   ? nodemailer.createTransport({ service: "gmail", auth: { user: gmailUser, pass: gmailPassword } })
   : null;
 
-const FROM_NAME = process.env.EMAIL_FROM_NAME ?? "BAP Community Service";
+/** The committee's address. Everything goes out from it once GMAIL_APP_PASSWORD is set. */
+export const COMMITTEE_ADDRESS = gmailUser || "bap.mu.cs@gmail.com";
+const FROM_NAME = process.env.EMAIL_FROM_NAME || "Beta Alpha Psi Community Service";
 
 export function appUrl(path = ""): string {
   const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
   return `${base}${path}`;
 }
 
-export type OutgoingEmail = {
-  to: string;
-  subject: string;
-  text: string;
-  kind: string;
-  eventId?: string | null;
-};
+type Envelope = { to: string; kind: string; eventId?: string | null };
+/** Either ready-made content, or a committee template rendered at send time. */
+export type OutgoingEmail = Envelope & ({ subject: string; text: string; html?: string } | { template: TemplateKey; vars: Vars });
+type RenderedEmail = Envelope & { subject: string; text: string; html?: string };
+
+/** Every template, with the committee's edits over the defaults. */
+export async function loadTemplates(): Promise<Record<TemplateKey, Template & { edited: boolean }>> {
+  const rows = await db.emailTemplate.findMany();
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  return Object.fromEntries(
+    TEMPLATE_KEYS.map((k) => {
+      const row = byKey.get(k);
+      return [k, row ? { subject: row.subject, body: row.body, edited: true } : { ...DEFAULT_TEMPLATES[k], edited: false }];
+    }),
+  ) as Record<TemplateKey, Template & { edited: boolean }>;
+}
+
+function render(message: OutgoingEmail, templates: Awaited<ReturnType<typeof loadTemplates>>): RenderedEmail {
+  if (!("template" in message)) return message;
+  const { template, vars, ...envelope } = message;
+  return { ...envelope, ...renderEmail(templates[template], templates.signature.body, vars) };
+}
 
 export async function sendEmail(message: OutgoingEmail): Promise<void> {
+  await sendEmails([message]);
+}
+
+async function deliver(message: RenderedEmail): Promise<void> {
   const record = await db.emailMessage.create({
     data: {
       to: message.to,
@@ -51,6 +73,7 @@ export async function sendEmail(message: OutgoingEmail): Promise<void> {
       to: message.to,
       subject: message.subject,
       text: message.text,
+      ...(message.html ? { html: message.html } : {}),
     });
     await db.emailMessage.update({ where: { id: record.id }, data: { status: "sent", sentAt: new Date() } });
   } catch (err) {
@@ -64,7 +87,9 @@ export async function sendEmail(message: OutgoingEmail): Promise<void> {
 
 /** Sends a batch sequentially (Gmail rate-limits parallel SMTP sessions). */
 export async function sendEmails(messages: OutgoingEmail[]): Promise<void> {
-  for (const m of messages) await sendEmail(m);
+  if (!messages.length) return;
+  const templates = messages.some((m) => "template" in m) ? await loadTemplates() : null;
+  for (const m of messages) await deliver(templates ? render(m, templates) : (m as RenderedEmail));
 }
 
 /** Canonical emails of everyone on the committee, for committee alerts. */

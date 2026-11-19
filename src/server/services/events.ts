@@ -198,6 +198,12 @@ export function eventPhase(e: Event | SafeEvent, now = new Date()): EventPhase {
   return "needs_selection";
 }
 
+/** For the committee, anyone waiting on a decision makes the event need picking, even while sign-ups stay open. */
+export function committeePhase(e: Event | SafeEvent, awaiting: number, now = new Date()): EventPhase {
+  const phase = eventPhase(e, now);
+  return phase === "signups_open" && awaiting > 0 ? "needs_selection" : phase;
+}
+
 /** Committee list: every event in the current term with counts. */
 export async function listEventsForCommittee() {
   const term = await requireCurrentTerm();
@@ -211,7 +217,8 @@ export async function listEventsForCommittee() {
   });
   return events.map(({ signups, reviews, ...e }) => ({
     ...toSafeEvent(e as Event),
-    phase: eventPhase(e as Event),
+    phase: committeePhase(e as Event, signups.filter((s) => s.status === "APPLIED").length),
+    awaiting: signups.filter((s) => s.status === "APPLIED").length,
     applied: signups.filter((s) => s.status !== "DROPPED" && s.status !== "REMOVED").length,
     selected: signups.filter((s) => s.status === "SELECTED").length,
     waitlisted: signups.filter((s) => s.status === "WAITLISTED").length,
@@ -250,18 +257,19 @@ export async function getEventForStudent(slug: string, userId: string) {
   });
   if (!found || !found.publishedAt) throw notFound("Event not found");
   const { term: rules, ...event } = found;
-  const [mine, selectedCount, openReview] = await Promise.all([
+  const [mine, selectedCount, waitlistCount, openReview] = await Promise.all([
     db.signup.findUnique({
       where: { eventId_userId: { eventId: event.id, userId } },
       include: { attendance: true },
     }),
     db.signup.count({ where: { eventId: event.id, status: "SELECTED" } }),
+    db.signup.count({ where: { eventId: event.id, status: "WAITLISTED" } }),
     db.reviewItem.findFirst({
       where: { eventId: event.id, signup: { userId }, status: { in: ["OPEN", "DENIED", "APPROVED"] } },
       orderBy: { requestedAt: "desc" },
     }),
   ]);
-  return { event: toSafeEvent(event), rules, mine, selectedCount, latestReview: openReview };
+  return { event: toSafeEvent(event), rules, mine, selectedCount, waitlistCount, latestReview: openReview };
 }
 
 /** Whether this device holds a valid venue pass (from scanning the venue QR). */

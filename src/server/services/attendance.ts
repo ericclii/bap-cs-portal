@@ -254,10 +254,23 @@ export async function undoCheckOut(eventId: string, signupId: string) {
 }
 
 /** Approve or deny a review request. Approving a location request records the check-in/out. */
-export async function resolveReview(reviewId: string, decision: "APPROVED" | "DENIED", note: string | null | undefined, by: string) {
-  const review = await db.reviewItem.findUnique({ where: { id: reviewId }, include: { signup: { include: { attendance: true } } } });
+export async function resolveReview(
+  reviewId: string,
+  decision: "APPROVED" | "DENIED",
+  note: string | null | undefined,
+  by: string,
+  /** Early check-outs: approve for part of the event's points. */
+  partialPoints?: number | null,
+) {
+  const review = await db.reviewItem.findUnique({ where: { id: reviewId }, include: { event: { select: { points: true } }, signup: { include: { attendance: true } } } });
   if (!review) throw notFound("Review not found");
   if (review.status !== "OPEN") throw conflict("already_resolved", "This was already resolved");
+  let awardPoints: number | null = null;
+  if (partialPoints != null) {
+    if (review.kind !== "EARLY_CHECKOUT" || decision !== "APPROVED") throw badRequest("no_partial", "Partial points only apply when approving an early check-out");
+    if (partialPoints > review.event.points) throw badRequest("too_many", `That's more than the event's ${review.event.points} points. Use Allow (full points) instead.`);
+    awardPoints = partialPoints;
+  }
 
   await db.$transaction(async (tx) => {
     if (decision === "APPROVED") {
@@ -284,7 +297,7 @@ export async function resolveReview(reviewId: string, decision: "APPROVED" | "DE
     }
     await tx.reviewItem.update({
       where: { id: reviewId },
-      data: { status: decision, resolvedAt: new Date(), resolvedBy: by, resolution: note || null },
+      data: { status: decision, resolvedAt: new Date(), resolvedBy: by, resolution: note || null, awardPoints },
     });
   });
 }
@@ -293,7 +306,7 @@ export async function openReviews() {
   return db.reviewItem.findMany({
     where: { status: "OPEN" },
     include: {
-      event: { select: { id: true, title: true, startsAt: true, endsAt: true, latitude: true, longitude: true, radiusMeters: true, minMinutes: true } },
+      event: { select: { id: true, title: true, startsAt: true, endsAt: true, latitude: true, longitude: true, radiusMeters: true, minMinutes: true, points: true } },
       signup: { select: { netId: true, user: { select: { name: true, image: true } }, attendance: true } },
     },
     orderBy: { requestedAt: "asc" },

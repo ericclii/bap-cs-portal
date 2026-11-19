@@ -12,6 +12,11 @@
   --surface: #ffffff;
   --fill: #efece5;
   --fill-strong: #e5e1d6;
+  /* Hover is the ground's quiet tint plus a faint inset khaki outline, so a hovered row
+     or menu item is framed rather than looking like a hole through to the page. */
+  --hover: #f5f3ee;
+  --hover-ring: rgb(198 191 156 / 0.55);
+  --press: #efece5;
   --rule: #c6bf9c;
   --separator: #f0ede6;
   --text: #2e2e2e;
@@ -48,6 +53,8 @@
   --color-surface: var(--surface);
   --color-fill: var(--fill);
   --color-fill-strong: var(--fill-strong);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
   --color-separator: var(--separator);
   --color-rule: var(--rule);
   --color-text: var(--text);
@@ -423,4 +430,34 @@ a {
 .leaflet-container {
   z-index: 0;
   font: inherit;
+}
+
+/* The hover outline for things with their own rounded shape (menu items, calendar days):
+   drawn inside the edge, so it never shifts layout or overlaps neighbours. */
+@utility hover-ring {
+  box-shadow: inset 0 0 0 1px var(--hover-ring);
+}
+
+/* Rows inside a rounded list group: the hover is a rounded tile inset from the row's
+   edges, so it never runs into the group's corners or its row hairlines. */
+@utility hover-tile {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 4px 6px;
+    z-index: -1;
+    border-radius: 12px;
+    transition: background-color 200ms, box-shadow 200ms;
+  }
+  @media (hover: hover) {
+    &:hover::before {
+      background-color: var(--hover);
+      box-shadow: inset 0 0 0 1px var(--hover-ring);
+    }
+  }
+  &:active::before {
+    background-color: var(--press);
+  }
 }

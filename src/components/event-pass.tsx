@@ -46,7 +46,7 @@ export function EventPass({
         <Title className="text-title font-bold text-balance break-words">{event.title}</Title>
         <p className="mt-1 text-body text-secondary">
           {formatEventRange(event.startsAt, event.endsAt)}
-          {place && <span className="block truncate">{[place, event.partnerOrg].filter(Boolean).join(" · ")}</span>}
+          {place && <span className="block truncate">{[place, event.partnerOrg && !event.title.includes(event.partnerOrg) ? event.partnerOrg : null].filter(Boolean).join(" · ")}</span>}
         </p>
       </div>
     </div>

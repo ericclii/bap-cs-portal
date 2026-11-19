@@ -30,7 +30,7 @@ export default async function CommitteeEventsPage() {
   const todo = [
     ...events
       .filter((e) => e.phase === "needs_selection")
-      .map((e) => ({ href: `/committee/events/${e.id}?tab=selection`, title: `Pick who goes: ${e.title}`, detail: `${e.applied} signed up for ${e.capacity} spots · ${relativeDay(e.startsAt, now)}` })),
+      .map((e) => ({ href: `/committee/events/${e.id}`, title: `Pick who goes: ${e.title}`, detail: `${e.awaiting} waiting for ${e.capacity - e.selected} ${e.capacity - e.selected === 1 ? "spot" : "spots"} · ${relativeDay(e.startsAt, now)}` })),
     ...events
       .filter((e) => e.phase === "needs_finalize")
       .map((e) => ({ href: `/committee/events/${e.id}?tab=finalize`, title: `Award points: ${e.title}`, detail: `${e.checkedIn} of ${e.selected} checked in` })),

@@ -81,6 +81,8 @@ export const presenceInput = z.object({ position: positionInput });
 export const resolveReviewInput = z.object({
   decision: z.enum(["APPROVED", "DENIED"]),
   note: optionalText(500),
+  /** Early check-outs only: approve for this many points instead of the full value. */
+  points: z.number().min(0).max(50).multipleOf(0.25, "Use quarter points at most").nullish(),
 });
 
 export const selectionInput = z.object({
@@ -178,3 +180,14 @@ export const committeeInput = z.object({
 });
 
 export type ApiErrorBody = { error: { code: string; message: string; details?: unknown } };
+
+export const emailTemplateInput = z.object({
+  subject: z.string().trim().max(300),
+  body: z.string().trim().min(1, "The email can't be empty").max(20_000),
+});
+
+export const eventEmailInput = z.object({
+  subject: z.string().trim().min(1, "Add a subject").max(300),
+  body: z.string().trim().min(1, "The email can't be empty").max(20_000),
+  signupIds: z.array(z.string()).min(1, "Pick at least one person").max(1000),
+});
