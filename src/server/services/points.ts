@@ -121,6 +121,10 @@ export async function addAdjustments(termId: string, netIds: string[], points: n
   return { count: unique.length };
 }
 
+export async function updateAdjustment(id: string, points: number) {
+  await db.pointAdjustment.update({ where: { id }, data: { points } });
+}
+
 export async function deleteAdjustment(id: string) {
   await db.pointAdjustment.delete({ where: { id } });
 }

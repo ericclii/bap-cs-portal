@@ -7,7 +7,7 @@ import { db } from "@/server/db";
 import { personHistory, totalPoints } from "@/server/services/points";
 import { isCandidate } from "@/server/services/roster";
 import { requireCurrentTerm } from "@/server/services/terms";
-import { DeleteAdjustment } from "./delete-adjustment";
+import { AdjustmentPoints } from "./adjustment-points";
 
 export const metadata: Metadata = { title: "Person" };
 
@@ -58,15 +58,12 @@ export default async function PersonPointsPage({ params }: { params: Promise<{ n
         <Group>
           {history.adjustments.length === 0 && <p className="px-4 py-6 text-center text-footnote text-secondary">None.</p>}
           {history.adjustments.map((a) => (
-            <div key={a.id} className="flex items-center justify-between gap-4 px-4 py-3">
+            <div key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
               <div>
                 <div className="font-medium">{a.reason}</div>
                 <div className="text-footnote text-secondary">{a.source === "tracker" ? "From the tracker" : <>{formatDateTime(a.createdAt)}{a.createdBy && ` · by ${a.createdBy}`}</>}</div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className={`font-semibold tabular-nums ${a.points > 0 ? "text-green" : "text-amber"}`}>{a.points > 0 ? "+" : ""}{a.points}</span>
-                <DeleteAdjustment id={a.id} />
-              </div>
+              <AdjustmentPoints id={a.id} points={a.points} fromTracker={a.source === "tracker"} />
             </div>
           ))}
         </Group>

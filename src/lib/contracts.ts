@@ -110,6 +110,10 @@ export const adjustmentInput = z.object({
   reason: z.string().trim().min(2, "Add a reason").max(200),
 });
 
+export const adjustmentUpdateInput = z.object({
+  points: z.number().min(-50).max(50).refine((v) => v !== 0, "Points can't be 0. Delete it instead."),
+});
+
 export const rosterInput = z.object({
   rows: z.array(z.object({ netId: netIdField, name: optionalText(120) })).min(1).max(2000),
   replace: z.boolean().default(false),
