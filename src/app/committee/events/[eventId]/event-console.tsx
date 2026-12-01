@@ -14,7 +14,7 @@ import type { ConsoleEvent, Person } from "./types";
 
 type Tab = "people" | "finalize" | "email";
 
-export function EventConsole({ event, initialPeople, initialTab }: { event: ConsoleEvent; initialPeople: Person[]; initialTab: Tab }) {
+export function EventConsole({ event, initialPeople, initialTab, focusId }: { event: ConsoleEvent; initialPeople: Person[]; initialTab: Tab; focusId: string | null }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,8 +85,8 @@ export function EventConsole({ event, initialPeople, initialTab }: { event: Cons
         options={tabs.map((t) => ({ value: t.key, label: t.label, disabled: t.disabled }))}
       />
 
-      {tab === "people" && <PeopleTab event={event} initialPeople={initialPeople} onNotice={(m) => { setNotice(m); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
-      {tab === "finalize" && <FinalizeTab event={event} onNotice={setNotice} />}
+      {tab === "people" && <PeopleTab focusId={focusId} event={event} initialPeople={initialPeople} onNotice={(m) => { setNotice(m); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+      {tab === "finalize" && <FinalizeTab focusId={focusId} event={event} onNotice={setNotice} />}
       {tab === "email" && <EmailTab event={event} onNotice={(m) => { setNotice(m); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
     </div>
   );

@@ -1,4 +1,5 @@
 import type { EventPhase } from "@/server/services/events";
+import type { ReviewData } from "../review-card";
 
 export type ConsoleEvent = {
   id: string;
@@ -15,6 +16,7 @@ export type ConsoleEvent = {
   minMinutes: number;
   signupOpensAt: string;
   signupClosesAt: string;
+  radiusMeters: number;
   checkinMode: "LINK" | "QR";
   checkinOpensMinBefore: number;
   checkinClosesMinAfter: number;
@@ -23,16 +25,6 @@ export type ConsoleEvent = {
   finalizedAt: string | null;
   canceledAt: string | null;
   phase: EventPhase;
-};
-
-export type Review = {
-  id: string;
-  kind: "CHECKIN_LOCATION" | "CHECKOUT_LOCATION" | "EARLY_CHECKOUT";
-  status: "OPEN" | "APPROVED" | "DENIED";
-  message: string | null;
-  requestedAt: string;
-  distanceM: number | null;
-  resolution: string | null;
 };
 
 export type Person = {
@@ -71,5 +63,5 @@ export type Person = {
     lastSeenInside: boolean | null;
     leftAreaAt: string | null;
   } | null;
-  reviews: Review[];
+  reviews: ReviewData[];
 };

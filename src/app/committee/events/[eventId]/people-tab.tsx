@@ -7,7 +7,9 @@ import { Avatar, Button, cx, Group, Notice, Pill, inputBase } from "@/components
 import { api, errorMessage } from "@/lib/api-client";
 import { attendedMinutes, checkinWindowState, formatDuration } from "@/lib/event-window";
 import { formatDateTime, formatTime } from "@/lib/time";
+import { PersonReviews } from "../review-card";
 import type { ConsoleEvent, Person } from "./types";
+import { FOCUS_CLASS, rowId, useFocusRow } from "./use-focus-row";
 
 const POLL_MS = 5000;
 
@@ -23,7 +25,7 @@ const goingByDefault = (p: Person) => p.status === "SELECTED" || (p.status === "
  * changes collect into one save that emails everyone affected; attendance
  * actions apply at once.
  */
-export function PeopleTab({ event, initialPeople, onNotice }: { event: ConsoleEvent; initialPeople: Person[]; onNotice: (m: string) => void }) {
+export function PeopleTab({ event, initialPeople, onNotice, focusId }: { event: ConsoleEvent; initialPeople: Person[]; onNotice: (m: string) => void; focusId: string | null }) {
   const router = useRouter();
   const [people, setPeople] = useState(initialPeople);
   // The committee's checkbox changes, by sign-up id, until saved.
@@ -50,6 +52,8 @@ export function PeopleTab({ event, initialPeople, onNotice }: { event: ConsoleEv
     const id = setInterval(() => document.visibilityState === "visible" && refresh(), POLL_MS);
     return () => clearInterval(id);
   }, [live, refresh]);
+
+  useFocusRow(focusId, true);
 
   const going = useCallback((p: Person) => overrides.get(p.id) ?? goingByDefault(p), [overrides]);
 
@@ -145,6 +149,20 @@ export function PeopleTab({ event, initialPeople, onNotice }: { event: ConsoleEv
       trailing={!published && !going(p) && isActive(p) ? `Waitlist ${plan.waitPos.get(p.id)}` : null}
       detail={detail}
       busy={busyId === p.id}
+      focused={p.id === focusId}
+      reviews={
+        p.reviews.length > 0 && (
+          <PersonReviews
+            reviews={p.reviews}
+            event={event}
+            attendance={p.attendance}
+            onResolved={async () => {
+              await refresh();
+              router.refresh();
+            }}
+          />
+        )
+      }
     >
       {p.status === "SELECTED" && (
         <AttendanceActions person={p} disabled={busyId !== null || saving} act={(fn, msg) => act(p.id, fn, msg)} base={`/committee/events/${event.id}/people/${p.id}`} />
@@ -253,6 +271,8 @@ function PersonRow({
   trailing,
   detail,
   busy,
+  focused,
+  reviews,
   children,
 }: {
   person: Person;
@@ -264,37 +284,42 @@ function PersonRow({
   trailing: string | null;
   detail: React.ReactNode;
   busy: boolean;
+  focused: boolean;
+  reviews: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
-    <div className={cx("flex flex-col gap-3 px-4 py-3 hover-tile md:flex-row md:items-center md:justify-between", busy && "opacity-60")}>
-      <label className={cx("flex min-w-0 flex-1 items-center gap-3", !lockedIn && "cursor-pointer")}>
-        <input
-          type="checkbox"
-          className="h-5 w-5 shrink-0 cursor-pointer accent-crimson disabled:cursor-default"
-          checked={checked}
-          disabled={disabled || lockedIn}
-          onChange={onToggle}
-          aria-label={`${p.name} is going`}
-          title={lockedIn ? "Checked in, so they stay on the list" : undefined}
-        />
-        <Avatar name={p.name} image={p.image} />
-        <span className={cx("min-w-0 transition-opacity", !checked && "opacity-70")}>
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{p.name}</span>
-            <span className="text-footnote text-secondary">{p.netId}</span>
-            {!p.isCandidate && <Pill>Not a candidate</Pill>}
-            {change && <Pill tone="blue">{change}</Pill>}
+    <div id={rowId(p.id)} className={cx(focused && FOCUS_CLASS, busy && "opacity-60")}>
+      <div className="flex flex-col gap-3 px-4 py-3 hover-tile md:flex-row md:items-center md:justify-between">
+        <label className={cx("flex min-w-0 flex-1 items-center gap-3", !lockedIn && "cursor-pointer")}>
+          <input
+            type="checkbox"
+            className="h-5 w-5 shrink-0 cursor-pointer accent-crimson disabled:cursor-default"
+            checked={checked}
+            disabled={disabled || lockedIn}
+            onChange={onToggle}
+            aria-label={`${p.name} is going`}
+            title={lockedIn ? "Checked in, so they stay on the list" : undefined}
+          />
+          <Avatar name={p.name} image={p.image} />
+          <span className={cx("min-w-0 transition-opacity", !checked && "opacity-70")}>
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{p.name}</span>
+              <span className="text-footnote text-secondary">{p.netId}</span>
+              {!p.isCandidate && <Pill>Not a candidate</Pill>}
+              {change && <Pill tone="blue">{change}</Pill>}
+            </span>
+            <span className="block text-footnote text-secondary">{detail}</span>
           </span>
-          <span className="block text-footnote text-secondary">{detail}</span>
-        </span>
-      </label>
-      {(children || trailing) && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 pl-[4.75rem] md:pl-0">
-          {trailing && <span className="text-footnote text-secondary tabular-nums">{trailing}</span>}
-          {children}
-        </div>
-      )}
+        </label>
+        {(children || trailing) && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 pl-[4.75rem] md:pl-0">
+            {trailing && <span className="text-footnote text-secondary tabular-nums">{trailing}</span>}
+            {children}
+          </div>
+        )}
+      </div>
+      {reviews && <div className="px-4 pb-3 pl-[4.75rem]">{reviews}</div>}
     </div>
   );
 }
@@ -313,7 +338,6 @@ function AttendanceActions({ person: p, disabled, act, base }: { person: Person;
 
 function AttendanceDetail({ person: p, event }: { person: Person; event: ConsoleEvent }) {
   const a = p.attendance;
-  const open = p.reviews.filter((r) => r.status === "OPEN");
   const parts: React.ReactNode[] = [];
   if (!a) parts.push(new Date(event.startsAt) < new Date() ? "Not checked in" : `${pts(p.termPoints)} this term`);
   else {
@@ -324,9 +348,8 @@ function AttendanceDetail({ person: p, event }: { person: Person; event: Console
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span>{parts.join(" · ")}</span>
-      {a?.earlyCheckout && <span className="w-full text-amber">Left early: “{a.earlyReason}”</span>}
+      {a?.earlyCheckout && !p.reviews.some((r) => r.kind === "EARLY_CHECKOUT") && <span className="w-full text-amber">Left early: “{a.earlyReason}”</span>}
       {a?.leftAreaAt && !a.checkedOutAt && <Pill tone="amber">Phone left the area</Pill>}
-      {open.length > 0 && <Pill tone="amber">{open.length} review open</Pill>}
       {p.outcome && <Pill tone={p.outcome === "ATTENDED" ? "green" : p.outcome === "EXCUSED" ? "neutral" : "amber"}>{p.points! > 0 ? "+" : ""}{p.points} pts</Pill>}
     </span>
   );

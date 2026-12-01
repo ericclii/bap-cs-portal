@@ -12,10 +12,10 @@ export default async function CommitteeEventPage({
   searchParams,
 }: {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; person?: string }>;
 }) {
   const { eventId } = await params;
-  const { tab } = await searchParams;
+  const { tab, person } = await searchParams;
   const event = await orNotFound(getEventForCommittee(eventId));
   const people = await eventPeople(eventId);
   const phase = committeePhase(event, people.filter((p) => p.status === "APPLIED").length);
@@ -23,6 +23,7 @@ export default async function CommitteeEventPage({
 
   return (
     <EventConsole
+      focusId={person ?? null}
       event={JSON.parse(JSON.stringify({ ...event, phase, startsAtLocal: utcToNyLocal(event.startsAt) }))}
       initialPeople={JSON.parse(JSON.stringify(people))}
       initialTab={(["people", "finalize", "email"].includes(tab ?? "") ? tab : defaultTab) as "people" | "finalize" | "email"}

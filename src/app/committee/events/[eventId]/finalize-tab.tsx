@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Avatar, Button, Group, inputBase, Notice, Pill, Select } from "@/components/ui";
+import { Avatar, Button, cx, Group, inputBase, Notice, Pill, Select } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api-client";
 import { formatDuration } from "@/lib/event-window";
 import { formatTime } from "@/lib/time";
+import { PersonReviews, type ReviewData } from "../review-card";
 import type { ConsoleEvent } from "./types";
+import { FOCUS_CLASS, rowId, useFocusRow } from "./use-focus-row";
 
 type Outcome = "ATTENDED" | "NO_SHOW" | "EXCUSED";
 
@@ -23,11 +25,13 @@ type Row = {
   suggested: { outcome: Outcome; points: number };
   current: { outcome: Outcome; points: number; note: string | null } | null;
   dropReason: string | null;
+  attendance: { checkedInAt: string; checkedOutAt: string | null } | null;
+  reviews: ReviewData[];
 };
 
 type Draft = { outcome: Outcome; points: number; note: string };
 
-export function FinalizeTab({ event, onNotice }: { event: ConsoleEvent; onNotice: (m: string) => void }) {
+export function FinalizeTab({ event, onNotice, focusId }: { event: ConsoleEvent; onNotice: (m: string) => void; focusId: string | null }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [penalty, setPenalty] = useState(-1);
@@ -48,6 +52,24 @@ export function FinalizeTab({ event, onNotice }: { event: ConsoleEvent; onNotice
       })
       .catch((err) => setError(errorMessage(err)));
   }, [event.id]);
+
+  useFocusRow(focusId, rows !== null);
+
+  /**
+   * Reloads after a review decision. Only that person's result moves to the new
+   * suggestion (not when a location request is denied, which changes nothing);
+   * everyone's unsaved edits stay.
+   */
+  async function reviewed(signupId: string, review: ReviewData, decision: "APPROVED" | "DENIED") {
+    const next = await api<{ rows: Row[] }>(`/committee/events/${event.id}/finalize`);
+    setRows(next.rows);
+    const row = next.rows.find((r) => r.signupId === signupId);
+    if (row && (decision === "APPROVED" || review.kind === "EARLY_CHECKOUT")) {
+      setDrafts((d) => ({ ...d, [signupId]: { ...row.suggested, note: d[signupId]?.note ?? "" } }));
+    }
+    // Updates the open-review count in the committee tabs.
+    router.refresh();
+  }
 
   if (error && !rows) return <Notice tone="crimson">{error}</Notice>;
   if (!rows) return <div className="h-40 animate-pulse rounded-xl bg-fill" />;
@@ -80,7 +102,7 @@ export function FinalizeTab({ event, onNotice }: { event: ConsoleEvent; onNotice
         {rows.map((r) => {
           const d = drafts[r.signupId];
           return (
-            <div key={r.signupId} className="grid gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div key={r.signupId} id={rowId(r.signupId)} className={cx("grid gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center", r.signupId === focusId && FOCUS_CLASS)}>
               <div className="flex min-w-0 items-start gap-3">
                 <Avatar name={r.name} image={r.image} size={28} />
                 <div className="min-w-0 space-y-1">
@@ -102,7 +124,7 @@ export function FinalizeTab({ event, onNotice }: { event: ConsoleEvent; onNotice
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 pl-10 lg:pl-0">
                 <label className="sr-only" htmlFor={`o-${r.signupId}`}>Result for {r.name}</label>
                 <Select
                   size="sm"
@@ -123,6 +145,16 @@ export function FinalizeTab({ event, onNotice }: { event: ConsoleEvent; onNotice
                 <label className="sr-only" htmlFor={`n-${r.signupId}`}>Note for {r.name}</label>
                 <input id={`n-${r.signupId}`} className={`${inputBase} h-8 w-48 py-0 text-footnote`} placeholder="Note (optional)" maxLength={300} value={d.note} onChange={(e) => update(r.signupId, { note: e.target.value })} />
               </div>
+              {r.reviews.length > 0 && (
+                <div className="pl-10 lg:col-span-2">
+                  <PersonReviews
+                    reviews={r.reviews}
+                    event={event}
+                    attendance={r.attendance}
+                    onResolved={(review, decision) => reviewed(r.signupId, review, decision)}
+                  />
+                </div>
+              )}
             </div>
           );
         })}
