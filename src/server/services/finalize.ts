@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import type { Outcome } from "@/generated/prisma/client";
+import type { Outcome, ReviewItem as Review } from "@/generated/prisma/client";
 import { formatDue, nextCheckpoint } from "@/lib/checkpoints";
 import { attendedMinutes, checkoutUnlocksAt } from "@/lib/event-window";
 import { canonicalEmail } from "@/lib/netid";
@@ -24,6 +24,8 @@ export type FinalizeRow = {
   suggested: { outcome: Outcome; points: number };
   current: { outcome: Outcome; points: number; note: string | null } | null;
   dropReason: string | null;
+  attendance: { checkedInAt: Date; checkedOutAt: Date | null } | null;
+  reviews: Review[];
 };
 
 /**
@@ -72,7 +74,7 @@ export async function finalizePreview(eventId: string) {
         } else if (early?.status === "APPROVED") {
           flags.push(`Early check-out approved (${short} min short)`);
         } else {
-          flags.push(`Left ${short} min early: "${a.earlyReason ?? ""}"`);
+          flags.push(early ? `Left ${short} min early` : `Left ${short} min early: "${a.earlyReason ?? ""}"`);
         }
       }
       if (a.checkInMethod === "COMMITTEE") flags.push("Checked in by committee");
@@ -92,6 +94,8 @@ export async function finalizePreview(eventId: string) {
       suggested,
       current: s.outcome ? { outcome: s.outcome, points: s.points ?? 0, note: s.outcomeNote } : null,
       dropReason: s.dropReason,
+      attendance: a ? { checkedInAt: a.checkedInAt, checkedOutAt: a.checkedOutAt } : null,
+      reviews: s.reviews,
     });
   }
   return { event, rows, noShowPenalty: penalty };
